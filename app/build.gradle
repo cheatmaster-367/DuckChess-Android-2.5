@@ -1,0 +1,80 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+def keystoreProps = new Properties()
+def userHomeSigningFile = new File(System.getProperty("user.home"), ".android/duckchess-signing.properties")
+def localKeystorePropsFile = rootProject.file("keystore.properties")
+if (userHomeSigningFile.exists()) {
+    userHomeSigningFile.withInputStream { keystoreProps.load(it) }
+} else if (localKeystorePropsFile.exists()) {
+    localKeystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+def resolvedStorePath = System.getenv("DUCKCHESS_KEYSTORE_PATH") ?: keystoreProps.getProperty("storeFile")
+def resolvedStoreFile = resolvedStorePath ? file(resolvedStorePath) : null
+def hasReleaseKeystore = resolvedStoreFile != null && resolvedStoreFile.exists()
+
+android {
+    namespace 'com.duckchess.live'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.duckchess.live"
+        minSdk 24
+        targetSdk 34
+        versionCode 25
+        versionName "2.5"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile resolvedStoreFile
+                storePassword(System.getenv("DUCKCHESS_KEYSTORE_PASSWORD") ?: keystoreProps.getProperty("storePassword", ""))
+                keyAlias(System.getenv("DUCKCHESS_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias", ""))
+                keyPassword(System.getenv("DUCKCHESS_KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword", ""))
+                enableV1Signing false
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            applicationIdSuffix ".debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.15.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.browser:browser:1.8.0'
+    testImplementation 'junit:junit:4.13.2'
+}
